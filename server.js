@@ -50,7 +50,7 @@ function writer(session) {
       await sleep(100);
       if (w.last && Date.now() - started > 1200 && Date.now() - w.last > 500) return;
     }
-    if (!w.last) throw fail(504, '无法连接到 session');
+    if (!w.last) throw fail(504, 'Could not connect to the session');
   })();
   w.ready.catch(() => p.kill());
   writers.set(session.sid, w);
@@ -59,9 +59,9 @@ function writer(session) {
 
 async function liveSession(sid) {
   const s = await lib.getSession(sid, true);
-  if (!s) throw fail(404, 'session 不存在');
-  if (s.mode === 'readonly') throw fail(409, '这个 session 开在普通终端或 IDE 里，只能查看');
-  if (s.mode === 'stopped') throw fail(409, 'session 已停止，请先唤醒');
+  if (!s) throw fail(404, 'Session not found');
+  if (s.mode === 'readonly') throw fail(409, 'This session is open in a regular terminal or IDE and is read-only here');
+  if (s.mode === 'stopped') throw fail(409, 'Session is stopped. Wake it first.');
   return s;
 }
 
@@ -82,11 +82,11 @@ function type(sid, action) {
 function send(sid, raw) {
   // Strip control characters so message text can never act as key presses.
   const text = String(raw || '').replace(/\r\n?/g, '\n').replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '').trim();
-  if (!text) throw fail(400, '消息为空');
+  if (!text) throw fail(400, 'Message is empty');
   return type(sid, async (p) => {
     // A dialog would treat text and Enter as an answer, so check right before typing.
     const now = await liveSession(sid);
-    if (now.status === 'waiting') throw fail(409, 'Claude 正在等你确认，请到「终端」里选择');
+    if (now.status === 'waiting') throw fail(409, 'Claude is waiting for your answer. Respond in the Terminal view.');
     p.write(`\x1b[200~${text}\x1b[201~`);
     await sleep(350);
     p.write('\r');
@@ -96,19 +96,19 @@ function send(sid, raw) {
 function checkDir(dir) {
   const full = path.resolve(String(dir || '').replace(/^~(?=$|\/)/, os.homedir()));
   try { if (fs.statSync(full).isDirectory()) return full; } catch { /* below */ }
-  throw fail(400, `目录不存在：${full}`);
+  throw fail(400, `Directory not found: ${full}`);
 }
 
 async function start(args, cwd) {
   const out = await lib.claude(['--bg', ...args], cwd);
   const m = /backgrounded · ([0-9a-f]+)/.exec(out.replace(/\x1b\[[0-9;]*m/g, ''));
-  if (!m) throw fail(500, out.trim().slice(0, 300) || '启动失败');
+  if (!m) throw fail(500, out.trim().slice(0, 300) || 'Failed to start');
   for (let i = 0; i < 20; i++) {
     const a = (await lib.agents(true)).find((x) => x.id === m[1] && x.pid);
     if (a) return { sid: a.sessionId };
     await sleep(250);
   }
-  throw fail(504, 'session 启动超时');
+  throw fail(504, 'Timed out starting the session');
 }
 
 const waking = new Map();
@@ -116,9 +116,9 @@ function wake(sid) {
   if (!waking.has(sid)) {
     waking.set(sid, (async () => {
       const s = await lib.getSession(sid, true);
-      if (!s) throw fail(404, 'session 不存在');
+      if (!s) throw fail(404, 'Session not found');
       if (s.mode === 'live') return { sid };
-      if (s.mode === 'readonly') throw fail(409, '这个 session 正开在普通终端或 IDE 里，先在那边退出');
+      if (s.mode === 'readonly') throw fail(409, 'This session is open in a regular terminal or IDE. Exit it there first.');
       return start(['--resume', sid], checkDir(s.cwd));
     })().finally(() => waking.delete(sid)));
   }
@@ -138,8 +138,8 @@ const FILES = {
 
 async function body(req) {
   const chunks = []; let size = 0;
-  for await (const c of req) { size += c.length; if (size > 1 << 20) throw fail(413, '内容太大'); chunks.push(c); }
-  try { return JSON.parse(Buffer.concat(chunks).toString() || '{}') || {}; } catch { throw fail(400, 'JSON 格式错误'); }
+  for await (const c of req) { size += c.length; if (size > 1 << 20) throw fail(413, 'Request too large'); chunks.push(c); }
+  try { return JSON.parse(Buffer.concat(chunks).toString() || '{}') || {}; } catch { throw fail(400, 'Invalid JSON'); }
 }
 
 async function handle(req, res) {
@@ -156,12 +156,12 @@ async function handle(req, res) {
     });
     return res.end(fs.readFileSync(file));
   }
-  if (req.method === 'POST' && !sameOrigin(req)) throw fail(403, '来源不被允许');
+  if (req.method === 'POST' && !sameOrigin(req)) throw fail(403, 'Origin not allowed');
   if (req.method === 'POST' && url.pathname === '/api/login') {
-    if (!same((await body(req)).token || '', TOKEN)) { await sleep(500); throw fail(401, 'token 不正确'); }
+    if (!same((await body(req)).token || '', TOKEN)) { await sleep(500); throw fail(401, 'Incorrect token'); }
     return json({ ok: true }, 200, { 'Set-Cookie': `hub=${COOKIE}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` });
   }
-  if (!authed(req)) throw fail(401, '未登录');
+  if (!authed(req)) throw fail(401, 'Not logged in');
 
   if (req.method === 'GET' && url.pathname === '/api/sessions') return json({ home: os.homedir(), sessions: await lib.listSessions() });
   if (req.method === 'POST' && url.pathname === '/api/sessions') {
@@ -253,17 +253,17 @@ function lanAddress() {
 }
 
 function listen({ lan = false, port = 7788 } = {}) {
-  server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `端口 ${port} 已被占用（hub 可能已经在运行）` : e.message); process.exit(1); });
+  server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use (hub may already be running)` : e.message); process.exit(1); });
   server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
     // The token sits in the URL fragment, which browsers never send over the network as part of a request.
     const link = (host) => `http://${host}:${server.address().port}/#token=${TOKEN}`;
-    console.log(`Claude Hub\n  本机: ${link('localhost')}`);
+    console.log(`Claude Hub\n  This computer: ${link('localhost')}`);
     const ip = lan && lanAddress();
     if (ip) {
-      console.log(`  手机: ${link(ip)}\n`);
+      console.log(`  Phone:         ${link(ip)}\n`);
       require('qrcode-terminal').generate(link(ip), { small: true });
-      console.log('局域网是明文 HTTP，只在你信任的 Wi-Fi 上使用。链接等于这台电脑的控制权，别外传。');
-    } else console.log('  手机访问: hub serve --lan');
+      console.log('LAN access is plaintext HTTP, so only use it on Wi-Fi you trust. The link gives full control of this computer. Do not share it.');
+    } else console.log('  Phone access:  hub serve --lan');
   });
 }
 

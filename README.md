@@ -1,28 +1,28 @@
 # Claude Hub
 
-在手机或浏览器里和本机的 Claude Code session 对话，与终端实时双向同步。不使用 Remote Control。
+Chat with the Claude Code sessions on your computer from a phone or browser, in real-time two-way sync with the terminal. Does not use Remote Control.
 
 ```sh
-npm install && npm link   # 安装 hub 命令
-hub serve --lan           # 启动网页，手机扫二维码
-hub                       # 在当前目录开一个可同步的 session（代替 claude）
+npm install && npm link   # install the hub command
+hub serve --lan           # start the web app, then scan the QR code with your phone
+hub                       # open a synced session in the current directory (use instead of claude)
 ```
 
-`hub --help` 查看全部命令。
+Run `hub --help` for all commands.
 
-## 原理
+## How it works
 
-- session 用 `claude --bg` 运行；终端和网页都 `claude attach` 到同一个进程。
-- 聊天内容读取 `~/.claude/projects/**/*.jsonl`；发消息是通过隐藏的 attach 终端输入。
-- 直接用 `claude` 或 IDE 打开的 session 在网页上只读；退出后可在网页唤醒，沿用原 session ID。
+- Sessions run with `claude --bg`. The terminal and the web app both `claude attach` to the same process.
+- Chat content is read from `~/.claude/projects/**/*.jsonl`. Messages are typed in through a hidden attached terminal.
+- Sessions opened with plain `claude` or an IDE are read-only on the web. Once they exit, you can wake them from the web under the same session ID.
 
-## 安全
+## Security
 
-- 登录链接里的 token 等于这台电脑的控制权。保存在 `~/.claude-hub/token`，删除后重启即更换，旧登录同时失效。
-- 默认只监听 localhost。`--lan` 是明文 HTTP，只在可信 Wi-Fi 使用；外出请走 Tailscale 之类的加密网络，不要直接暴露到公网。
+- The token in the login link gives full control of this computer. It is stored in `~/.claude-hub/token`. Delete the file and restart to rotate it, which also signs out existing logins.
+- The server listens on localhost only by default. `--lan` is plaintext HTTP, so use it only on Wi-Fi you trust. Away from home, use an encrypted network such as Tailscale. Never expose it directly to the internet.
 
-## 限制
+## Limitations
 
-- transcript 格式、`claude agents --json` 的字段和 attach 界面可能随 Claude Code 升级变化。
-- 终端输入框与网页共用：终端里有没发出的草稿时，网页消息会接在草稿后面。
-- 电脑睡眠时无法访问。
+- The transcript format, the `claude agents --json` fields and the attach UI may change between Claude Code versions.
+- The terminal and the web share one input box. If there is an unsent draft in the terminal, a web message is appended to it.
+- The computer cannot be reached while it is asleep.

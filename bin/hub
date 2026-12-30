@@ -5,14 +5,14 @@ const { spawnSync } = require('child_process');
 const lib = require('../lib');
 const [cmd, ...args] = process.argv.slice(2);
 
-const HELP = `hub                      在当前目录新建 session 并在终端打开（网页同步）
-hub new [prompt]         同上，可带第一条消息
-hub resume <session-id>  唤醒旧 session 并在终端打开
-hub attach <id|name>     在终端接入网页上开的 session
-hub ls                   列出 session
-hub serve [--lan] [--port N]   启动网页（--lan 允许手机访问）
+const HELP = `hub                      new session in the current directory, opened in the terminal and synced to the web
+hub new [prompt]         same, with an optional first message
+hub resume <session-id>  wake an old session and open it in the terminal
+hub attach <id|name>     attach the terminal to a session started on the web
+hub ls                   list sessions
+hub serve [--lan] [--port N]   start the web app (--lan allows phone access)
 
-在终端里按 Ctrl+Z 离开，session 会继续运行。`;
+Press Ctrl+Z in the terminal to detach. The session keeps running.`;
 
 function attach(id) {
   process.exit(spawnSync(lib.CLAUDE, ['attach', id], { stdio: 'inherit' }).status || 0);
@@ -30,9 +30,9 @@ async function main() {
   if (cmd === 'attach' && args[0]) return attach(args[0]);
   if (cmd === 'resume' && lib.UUID.test(args[0] || '')) {
     const s = await lib.getSession(args[0], true);
-    if (!s) throw new Error('session 不存在');
+    if (!s) throw new Error('Session not found');
     if (s.mode === 'live') return attach(s.short);
-    if (s.mode === 'readonly') throw new Error('它正开在别的终端或 IDE 里，先在那边退出');
+    if (s.mode === 'readonly') throw new Error('This session is open in another terminal or IDE. Exit it there first.');
     if (fs.existsSync(s.cwd)) process.chdir(s.cwd);
     return open(['--resume', s.sid]);
   }

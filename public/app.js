@@ -13,10 +13,10 @@ async function api(path, data) {
 }
 
 // ---- list ----
-const LABEL = { busy: '运行中', waiting: '等你确认', idle: '在线' };
-const label = (s) => (s.mode === 'readonly' ? '只读' : LABEL[s.status] || '');
+const LABEL = { busy: 'Working', waiting: 'Needs you', idle: 'Online' };
+const label = (s) => (s.mode === 'readonly' ? 'Read-only' : LABEL[s.status] || '');
 const dir = (p) => (p || '').replace(home, '~');
-function ago(t) { const m = Math.max(0, (Date.now() - t) / 60000); return m < 1 ? '刚刚' : m < 60 ? `${m | 0} 分钟前` : m < 1440 ? `${m / 60 | 0} 小时前` : `${m / 1440 | 0} 天前`; }
+function ago(t) { const m = Math.max(0, (Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m | 0}m ago` : m < 1440 ? `${m / 60 | 0}h ago` : `${m / 1440 | 0}d ago`; }
 function drawList() {
   const q = $('filter').value.toLowerCase();
   $('list').replaceChildren(...sessions.filter((s) => (s.title + s.cwd).toLowerCase().includes(q)).map((s) => {
@@ -36,7 +36,7 @@ async function refresh() {
 
 // ---- markdown: builds DOM nodes only, never HTML strings ----
 function inline(parent, text) {
-  const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>)\]`，。]+)/g;
+  const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>)\]`\uff0c\u3002]+)/g;
   let at = 0, m;
   while ((m = re.exec(text))) {
     parent.append(text.slice(at, m.index)); at = re.lastIndex;
@@ -93,14 +93,14 @@ function addMessages(messages, reset) {
 function drawInfo() {
   if (!info) return;
   $('title').textContent = info.title || ''; document.title = info.title || 'Claude Hub';
-  $('sub').textContent = [label(info) || '已停止', dir(info.cwd)].join(' · ');
+  $('sub').textContent = [label(info) || 'Stopped', dir(info.cwd)].join(' · ');
   $('toggle').hidden = info.mode !== 'live';
   $('stop').hidden = !(info.mode === 'live' && info.status === 'busy');
   $('composer').hidden = !!term || info.mode === 'readonly';
   const show = (text, button, fn) => { $('notice').hidden = false; const [s, b] = $('notice').children; s.textContent = text; b.hidden = !button; b.textContent = button || ''; b.onclick = fn; };
   $('notice').hidden = true;
-  if (info.mode === 'readonly') show('开在普通终端或 IDE 里，这里实时查看。退出后可在网页继续。');
-  else if (info.status === 'waiting' && !term) show('Claude 在等你确认', '去处理', openTerm);
+  if (info.mode === 'readonly') show('Open in a regular terminal or IDE, so this is a live view only. Exit it there to continue here.');
+  else if (info.status === 'waiting' && !term) show('Claude is waiting for you', 'Respond', openTerm);
 }
 function connect(sid) {
   clearTimeout(retry);
@@ -111,7 +111,7 @@ function connect(sid) {
     if (m.type === 'messages') addMessages(m.messages, m.reset);
     else { info = m.session; if (info.mode !== 'live' && term) closeTerm(); drawInfo(); }
   };
-  ws.onclose = () => { $('sub').textContent = '连接断开，正在重连…'; retry = setTimeout(() => connect(sid), 1500); };
+  ws.onclose = () => { $('sub').textContent = 'Disconnected, reconnecting…'; retry = setTimeout(() => connect(sid), 1500); };
 }
 function openSession(sid) {
   closeTerm(); clearTimeout(retry);
@@ -150,13 +150,13 @@ const KEYS = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['↑', '\x1b[A'],
 for (const [name, seq] of KEYS) { const b = el('button', '', name); b.onpointerdown = (e) => e.preventDefault(); b.onclick = () => term && term.input(seq); $('keys').append(b); }
 function openTerm() {
   if (term) return;
-  $('chat').hidden = true; $('term').hidden = false; $('toggle').textContent = '聊天';
+  $('chat').hidden = true; $('term').hidden = false; $('toggle').textContent = 'Chat';
   const x = new Terminal({ fontSize: innerWidth < 760 ? 11 : 13, fontFamily: 'ui-monospace, Menlo, monospace', theme: { background: '#1a1917' } });
   const fit = new FitAddon.FitAddon(); x.loadAddon(fit); x.open($('screen')); fit.fit();
   const ws = new WebSocket(`${location.origin.replace('http', 'ws')}/ws/term?sid=${current}&cols=${x.cols}&rows=${x.rows}`);
   const tx = (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); };
   ws.onmessage = (e) => x.write(e.data);
-  ws.onclose = (e) => { if (term && term.ws === ws) { if (e.code !== 1000) toast(e.reason || '终端已断开'); closeTerm(); } };
+  ws.onclose = (e) => { if (term && term.ws === ws) { if (e.code !== 1000) toast(e.reason || 'Terminal disconnected'); closeTerm(); } };
   x.onData((input) => tx({ input }));
   const ro = new ResizeObserver(() => { fit.fit(); tx({ cols: x.cols, rows: x.rows }); }); ro.observe($('screen'));
   term = { ws, input: (input) => tx({ input }), dispose() { ro.disconnect(); ws.close(); x.dispose(); } };
@@ -165,7 +165,7 @@ function openTerm() {
 function closeTerm() {
   if (!term) return;
   const t = term; term = null; t.dispose();
-  $('screen').replaceChildren(); $('term').hidden = true; $('chat').hidden = false; $('toggle').textContent = '终端';
+  $('screen').replaceChildren(); $('term').hidden = true; $('chat').hidden = false; $('toggle').textContent = 'Terminal';
   $('chat').scrollTop = $('chat').scrollHeight; drawInfo();
 }
 $('toggle').onclick = () => (term ? closeTerm() : openTerm());
@@ -181,12 +181,12 @@ $('new').onclick = () => {
 };
 $('cancel').onclick = () => $('dialog').close();
 $('create').onsubmit = async (e) => {
-  e.preventDefault(); $('go').disabled = true; $('go').textContent = '启动中…';
+  e.preventDefault(); $('go').disabled = true; $('go').textContent = 'Starting…';
   try {
     const { sid } = await api('/api/sessions', { cwd: $('cwd').value, prompt: $('prompt').value });
     $('prompt').value = ''; $('dialog').close(); await refresh(); location.hash = sid;
   } catch (err) { $('dialog').close(); toast(err.message); }
-  $('go').disabled = false; $('go').textContent = '开始';
+  $('go').disabled = false; $('go').textContent = 'Start';
 };
 async function login(token) { await api('/api/login', { token }); if ($('login').open) $('login').close(); await refresh(); route(); }
 $('loginForm').onsubmit = (e) => { e.preventDefault(); login($('token').value.trim()).catch((err) => { $('token').value = ''; alert(err.message); }); };
