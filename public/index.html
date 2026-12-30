@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1e1c" media="(prefers-color-scheme: dark)">
+<title>Claude Hub</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/xterm.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<aside id="side">
+  <header><h1>Claude Hub</h1><button id="new" class="primary">新对话</button></header>
+  <input id="filter" type="search" placeholder="搜索标题或目录" aria-label="搜索 session">
+  <nav id="list"></nav>
+</aside>
+<main id="main">
+  <div id="empty">选择一个 session，或新建对话</div>
+  <section id="session" hidden>
+    <header>
+      <button id="back" aria-label="返回列表">‹</button>
+      <div id="head"><b id="title"></b><small id="sub"></small></div>
+      <button id="toggle">终端</button>
+    </header>
+    <div id="chat" aria-live="polite"></div>
+    <div id="term" hidden><div id="screen"></div><div id="keys"></div></div>
+    <div id="notice" hidden><span></span><button></button></div>
+    <form id="composer">
+      <textarea id="text" rows="1" placeholder="发消息给 Claude" aria-label="消息"></textarea>
+      <button id="stop" type="button" hidden>中断</button>
+      <button id="send" class="primary">发送</button>
+    </form>
+  </section>
+</main>
+<dialog id="dialog">
+  <form id="create">
+    <h2>新对话</h2>
+    <label>目录<input id="cwd" list="dirs" autocapitalize="off" autocorrect="off" spellcheck="false" required></label>
+    <datalist id="dirs"></datalist>
+    <label>第一条消息（可留空）<textarea id="prompt" rows="4"></textarea></label>
+    <div class="row"><button type="button" id="cancel">取消</button><button class="primary" id="go">开始</button></div>
+  </form>
+</dialog>
+<dialog id="login"><form id="loginForm"><h2>登录</h2><p>扫描 <code>hub serve</code> 打印的二维码，或粘贴 token。</p>
+  <input id="token" type="password" aria-label="token" required><div class="row"><button class="primary">登录</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="/xterm.js"></script><script src="/fit.js"></script><script src="/app.js"></script>
+</body>
+</html>

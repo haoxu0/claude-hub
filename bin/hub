@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+'use strict';
+const fs = require('fs');
+const { spawnSync } = require('child_process');
+const lib = require('../lib');
+const [cmd, ...args] = process.argv.slice(2);
+
+const HELP = `hub                      在当前目录新建 session 并在终端打开（网页同步）
+hub new [prompt]         同上，可带第一条消息
+hub resume <session-id>  唤醒旧 session 并在终端打开
+hub attach <id|name>     在终端接入网页上开的 session
+hub ls                   列出 session
+hub serve [--lan] [--port N]   启动网页（--lan 允许手机访问）
+
+在终端里按 Ctrl+Z 离开，session 会继续运行。`;
+
+function attach(id) {
+  process.exit(spawnSync(lib.CLAUDE, ['attach', id], { stdio: 'inherit' }).status || 0);
+}
+async function open(extra) {
+  const out = (await lib.claude(['--bg', ...extra], process.cwd())).replace(/\x1b\[[0-9;]*m/g, '');
+  const m = /backgrounded · ([0-9a-f]+)/.exec(out);
+  if (!m) throw new Error(out.trim());
+  attach(m[1]);
+}
+
+async function main() {
+  if (!cmd) return open([]);
+  if (cmd === 'new') return open(args.length ? ['--', args.join(' ')] : []);
+  if (cmd === 'attach' && args[0]) return attach(args[0]);
+  if (cmd === 'resume' && lib.UUID.test(args[0] || '')) {
+    const s = await lib.getSession(args[0], true);
+    if (!s) throw new Error('session 不存在');
+    if (s.mode === 'live') return attach(s.short);
+    if (s.mode === 'readonly') throw new Error('它正开在别的终端或 IDE 里，先在那边退出');
+    if (fs.existsSync(s.cwd)) process.chdir(s.cwd);
+    return open(['--resume', s.sid]);
+  }
+  if (cmd === 'ls') {
+    for (const s of await lib.listSessions(20)) console.log(`${s.sid}  ${s.status.padEnd(8)} ${s.title.replace(/\s+/g, ' ').slice(0, 50)}  ${s.cwd}`);
+    return;
+  }
+  if (cmd === 'serve') {
+    const i = args.indexOf('--port');
+    return require('../server').listen({ lan: args.includes('--lan'), port: i >= 0 ? Number(args[i + 1]) : 7788 });
+  }
+  console.log(HELP);
+}
+main().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,25 @@
+{
+  "name": "claude-hub",
+  "version": "1.0.0",
+  "description": "Phone-friendly web chat for local Claude Code sessions",
+  "main": "server.js",
+  "scripts": {
+    "start": "bin/hub serve",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0",
+    "qrcode-terminal": "^0.12.0",
+    "ws": "^8.23.4"
+  },
+  "private": true,
+  "bin": {
+    "hub": "bin/hub"
+  }
+}
