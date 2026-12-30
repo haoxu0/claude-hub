@@ -2,6 +2,18 @@
 
 Chat with the Claude Code sessions on your computer from a phone or browser, in real-time two-way sync with the terminal. Does not use Remote Control.
 
+> **Unofficial project.** Not affiliated with, endorsed by or supported by Anthropic. Claude is a trademark of Anthropic.
+>
+> **Use at your own risk.** Anyone who gets your login link can run commands on your computer. Read [Security](#security) before using `--lan`.
+
+## Requirements
+
+- macOS (the only platform tested)
+- Node.js (tested with v24)
+- [Claude Code](https://claude.com/claude-code), installed and logged in (tested with 2.1.302)
+
+## Usage
+
 ```sh
 npm install && npm link   # install the hub command
 hub serve --lan           # start the web app, then scan the QR code with your phone
@@ -20,9 +32,14 @@ Run `hub --help` for all commands.
 
 - The token in the login link gives full control of this computer. It is stored in `~/.claude-hub/token`. Delete the file and restart to rotate it, which also signs out existing logins.
 - The server listens on localhost only by default. `--lan` is plaintext HTTP, so use it only on Wi-Fi you trust. Away from home, use an encrypted network such as Tailscale. Never expose it directly to the internet.
+- Browsers share `localhost` cookies across ports, so another local web server opened in the same browser can receive the hub's login cookie. Avoid opening untrusted local servers in that browser.
 
 ## Limitations
 
 - The transcript format, the `claude agents --json` fields and the attach UI may change between Claude Code versions.
 - The terminal and the web share one input box. If there is an unsent draft in the terminal, a web message is appended to it.
 - The computer cannot be reached while it is asleep.
+
+## License
+
+[MIT](LICENSE)
