@@ -244,17 +244,17 @@ async function terminal(ws, sid, q) {
   ws.on('close', () => { if (open) p.kill(); });
 }
 
-function shutdown() { for (const w of writers.values()) w.p.kill(); process.exit(0); }
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+process.on('exit', () => { for (const w of writers.values()) w.p.kill(); });
 
 function lanAddress() {
   for (const list of Object.values(os.networkInterfaces())) for (const i of list) if (i.family === 'IPv4' && !i.internal) return i.address;
 }
 
-function listen({ lan = false, port = 7788 } = {}) {
+function listen({ lan = false, host = lan ? '0.0.0.0' : '127.0.0.1', port = 7788, ready } = {}) {
   server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is already in use (hub may already be running)` : e.message); process.exit(1); });
-  server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
+  server.listen(port, host, () => {
+    if (ready) return ready();
+    for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(0));
     // The token sits in the URL fragment, which browsers never send over the network as part of a request.
     const link = (host) => `http://${host}:${server.address().port}/#token=${TOKEN}`;
     console.log(`Claude Hub\n  This computer: ${link('localhost')}`);
