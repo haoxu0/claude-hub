@@ -22,6 +22,19 @@ hub                       # open a synced session in the current directory (use 
 
 Run `hub --help` for all commands.
 
+### Away from home
+
+```sh
+hub remote
+```
+
+This connects the phone straight to your computer over WireGuard, with no third-party relay. The web app is not exposed to the public internet. If the WireGuard tools are missing, it offers to install them with [Homebrew](https://brew.sh). It needs macOS, the WireGuard app on the phone, a public IPv4 address at home, and one router rule: forward UDP 51820 to this computer. The first run shows a QR code for the WireGuard app. It asks for your administrator password to open the tunnel, and closes the tunnel when you press Ctrl+C.
+
+- Run `hub remote --pair` to pair a new phone. The old one stops working.
+- If your home address changes, update the Endpoint in the WireGuard app. With a dynamic DNS name, pass `--endpoint <hostname>`.
+- Your public address is looked up through `checkip.amazonaws.com` unless you pass `--endpoint`.
+- The tunnel lets the paired phone reach other services on this computer too, as if it were on your Wi-Fi.
+
 ## How it works
 
 - Sessions run with `claude --bg`. The terminal and the web app both `claude attach` to the same process.
@@ -31,7 +44,7 @@ Run `hub --help` for all commands.
 ## Security
 
 - The token in the login link gives full control of this computer. It is stored in `~/.claude-hub/token`. Delete the file and restart to rotate it, which also signs out existing logins.
-- The server listens on localhost only by default. `--lan` is plaintext HTTP, so use it only on Wi-Fi you trust. Away from home, use an encrypted network such as Tailscale. Never expose it directly to the internet.
+- The server listens on localhost only by default. `--lan` is plaintext HTTP, so use it only on Wi-Fi you trust. Away from home, use `hub remote`. Never expose it directly to the internet.
 - Browsers share `localhost` cookies across ports, so another local web server opened in the same browser can receive the hub's login cookie. Avoid opening untrusted local servers in that browser.
 
 ## Limitations
