@@ -11,9 +11,9 @@ hub resume <session-id>  wake an old session and open it in the terminal
 hub attach <id|name>     attach the terminal to a session started on the web
 hub ls                   list sessions
 hub serve [--lan] [--port N]   start the web app (--lan allows phone access)
-hub remote [--port N]    reach the web app from anywhere through Tailscale
-hub remote --direct [--pair] [--endpoint HOST]
-                         same, over your own WireGuard tunnel (--pair replaces the phone)
+hub remote [--pair] [--endpoint HOST] [--port N]
+                         reach the web app from anywhere over your own WireGuard tunnel
+                         (--pair replaces the paired phone)
 
 Press Ctrl+Z in the terminal to detach. The session keeps running.`;
 
@@ -46,11 +46,10 @@ async function main() {
   if (cmd === 'serve' || cmd === 'remote') {
     const i = args.indexOf('--port');
     const port = i >= 0 ? Number(args[i + 1]) : 7788;
-    if (cmd === 'remote' && args.includes('--direct')) {
+    if (cmd === 'remote') {
       const e = args.indexOf('--endpoint');
-      return require('../direct').direct({ port, repair: args.includes('--pair'), endpoint: e >= 0 ? args[e + 1] : undefined });
+      return require('../remote').remote({ port, repair: args.includes('--pair'), endpoint: e >= 0 ? args[e + 1] : undefined });
     }
-    if (cmd === 'remote') return require('../remote').remote({ port });
     return require('../server').listen({ lan: args.includes('--lan'), port });
   }
   console.log(HELP);
